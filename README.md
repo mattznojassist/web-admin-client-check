@@ -16,3 +16,10 @@ Static-first tool for inspecting client-side browser and device capabilities.
 ### Notes
 - All checks are client-side only; no external network calls are made.
 - Some APIs (clipboard, permissions) may require a secure context or explicit user allowance; the UI reports unavailability instead of throwing errors.
+
+## Milestone 2: Server Backend Foundation
+- Express API lives in `server/` (see `server/README-server.md`).
+- Endpoints (all under `/api`):
+  - `GET /health` → basic status/uptime
+  - `GET /request-info` → echo limited request details (method, path, safe headers, best-effort IP)
+- CORS is permissive for now to allow the static page to call the API; tighten for production.
