@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client Check</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Client Check</h1>
+        <p class="subtitle">Static client-side diagnostics</p>
+      </div>
+      <div class="actions">
+        <button id="refreshBtn" type="button">Refresh</button>
+        <button id="copyTextBtn" type="button">Copy as text</button>
+        <button id="copyJsonBtn" type="button">Copy JSON</button>
+      </div>
+    </header>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <div id="data-container" class="sections"></div>
+  </main>
+
+  <script src="check.js"></script>
+</body>
+</html>
