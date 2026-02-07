@@ -22,6 +22,21 @@
 
     <div id="status" class="status" role="status" aria-live="polite"></div>
 
+    <section class="report-panel">
+      <div class="report-header">
+        <div>
+          <h2>Reporting &amp; export</h2>
+          <p class="report-subtitle">Send the current client snapshot to the backend for a unified, ticket-ready report.</p>
+        </div>
+        <div class="report-actions">
+          <button id="prepareReportBtn" type="button">Prepare Report (JSON/Text)</button>
+          <button id="copyReportTextBtn" type="button">Copy report text</button>
+        </div>
+      </div>
+      <textarea id="reportText" class="report-text" readonly placeholder="Report text from the backend will appear here. If the backend is offline, you'll see an error but the rest of the page still works."></textarea>
+      <p class="report-hint">Backend base: same origin by default. Set <code>window.CLIENT_CHECK_API_BASE_URL</code> before loading this page to point at a remote server.</p>
+    </section>
+
     <div id="data-container" class="sections"></div>
   </main>
 

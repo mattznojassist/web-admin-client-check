@@ -118,6 +118,49 @@ section h2 {
   border-bottom: none;
 }
 
+.report-panel {
+  margin-bottom: 12px;
+}
+
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.report-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-text {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 180px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 13px;
+  resize: vertical;
+  background: #fafafa;
+  color: var(--text);
+}
+
+.report-hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 @media (max-width: 640px) {
   .table th {
     width: 180px;

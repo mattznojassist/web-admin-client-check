@@ -9,6 +9,7 @@ const ipInfoRouter = require('./routes/ipInfo');
 const dnsRouter = require('./routes/dns');
 const securityRouter = require('./routes/security');
 const perfRouter = require('./routes/perf');
+const reportRouter = require('./routes/report');
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api', ipInfoRouter);
 app.use('/api', dnsRouter);
 app.use('/api', securityRouter);
 app.use('/api', perfRouter);
+app.use('/api', reportRouter);
 
 app.use((err, req, res, next) => {
   console.error('Unhandled error', err);

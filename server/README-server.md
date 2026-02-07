@@ -1,6 +1,6 @@
-# Client Check Server (Milestones 2-5)
+# Client Check Server (Milestones 2-7)
 
-Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, IP/network intelligence, DNS/domain diagnostics, and basic security tooling (TLS, security headers, lightweight port scan, optional threat lookup).
+Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, IP/network intelligence, DNS/domain diagnostics, basic security tooling (TLS, security headers, lightweight port scan, optional threat lookup), performance probes, and now report aggregation/export helpers.
 
 ## Getting Started
 
@@ -176,6 +176,11 @@ Base path: `/api`
 - `GET /api/perf/lighthouse-stub?url=https://example.com`
   - URL validation only; returns `{ notImplemented: true, ... }` plus guidance on adding Lighthouse later.
 
+- `POST /api/report/compile`
+  - Accepts a JSON body with any subset of `clientInfo`, `ipInfo`, `dnsInfo`, `securityInfo`, `perfInfo`, and `notes` (string or string array).
+  - Returns `{ "json": <reportObject>, "text": "<multi-section plain text summary>" }`.
+  - Optional `?format=pdf` currently responds with HTTP `501` and `{ error: "not_implemented" }` as a stub for future PDF rendering.
+
 ### IP lookup provider configuration
 
 The IP lookup service is pluggable. Configure via environment variables:
@@ -243,6 +248,89 @@ If not configured, `/api/security/threat-check` returns `note: "threatLookupProv
 
 - `GET /api/perf/lighthouse-stub?url=https://example.com`
   - URL validation only. Returns `{ notImplemented: true, message: "...", target: { input, normalized } }` with guidance to integrate Lighthouse later (e.g., via Puppeteer/Chrome worker jobs).
+
+## Reporting & export (`/api/report`)
+
+A unified report wrapper that can combine client-side info with any backend diagnostics you already fetched.
+
+Schema (informal TypeScript-style):
+
+```ts
+type DiagnosticReport = {
+  schemaVersion: "1.0.0";
+  generatedAt: string;
+  clientInfo?: ClientInfo | null; // typically from the static checker
+  ipInfo?: Record<string, any> | null; // reuses /api/ip-info shape
+  dnsInfo?: Record<string, any> | null; // reuses /api/dns/* shapes
+  securityInfo?: Record<string, any> | null; // reuses /api/security/* shapes
+  perfInfo?: Record<string, any> | null; // reuses /api/perf/* shapes
+  notes?: string[]; // free-form notes/comments
+};
+
+type ClientInfo = {
+  collectedAt?: string;
+  browser?: {
+    name?: string;
+    version?: string;
+    engine?: string;
+    os?: string;
+    osVersion?: string;
+    language?: string;
+    timezone?: string;
+    timezoneOffsetMinutes?: number;
+    userAgent?: string;
+  };
+  display?: {
+    screen?: { width?: number; height?: number; colorDepth?: number };
+    viewport?: { width?: number; height?: number };
+    devicePixelRatio?: number;
+    orientation?: string;
+    touchSupport?: boolean;
+    maxTouchPoints?: number;
+  };
+  features?: Record<string, any>; // matches static checker output
+  network?: {
+    online?: boolean;
+    doNotTrack?: string | null;
+    connection?: { effectiveType?: string; downlink?: number; rtt?: number; saveData?: boolean };
+  };
+  performance?: {
+    loadTimeMs?: number | null;
+    domContentLoadedMs?: number | null;
+    resourceCount?: number | null;
+    totalTransferSizeBytes?: number | null;
+  };
+  hardware?: { hardwareConcurrency?: number | null; deviceMemory?: number | null; gpu?: { renderer?: string; vendor?: string } | null };
+};
+```
+
+### Example: compile a report
+
+Request:
+```bash
+curl -X POST http://localhost:4000/api/report/compile \\
+  -H "Content-Type: application/json" \\
+  -d '{"clientInfo": {"browser": {"name": "Chrome", "version": "121"}}, "notes": ["User reports slowness on Wi‑Fi."]}'
+```
+
+Response (200):
+```json
+{
+  "json": {
+    "schemaVersion": "1.0.0",
+    "generatedAt": "2026-02-07T22:00:00.000Z",
+    "clientInfo": {"browser": {"name": "Chrome", "version": "121"}},
+    "ipInfo": null,
+    "dnsInfo": null,
+    "securityInfo": null,
+    "perfInfo": null,
+    "notes": ["User reports slowness on Wi-Fi."]
+  },
+  "text": "Client Check Diagnostic Report\nGenerated: ...\n..."
+}
+```
+
+PDF stub: `POST /api/report/compile?format=pdf` currently returns HTTP `501` with `{ "error": "not_implemented", "message": "PDF export stub; future work" }` to show the plumbing for a future PDF renderer.
 
 ## Docker
 

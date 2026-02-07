@@ -4,11 +4,16 @@
   let latestData = null;
   let statusTimer = null;
 
+  const API_BASE_URL = (window.CLIENT_CHECK_API_BASE_URL || '').toString().replace(/\/+$/, '');
+
   const statusEl = document.getElementById('status');
   const dataContainer = document.getElementById('data-container');
   const refreshBtn = document.getElementById('refreshBtn');
   const copyTextBtn = document.getElementById('copyTextBtn');
   const copyJsonBtn = document.getElementById('copyJsonBtn');
+  const prepareReportBtn = document.getElementById('prepareReportBtn');
+  const copyReportTextBtn = document.getElementById('copyReportTextBtn');
+  const reportTextEl = document.getElementById('reportText');
 
   function setStatus(message, isError = false, persist = false) {
     if (!statusEl) return;
@@ -25,6 +30,16 @@
         statusEl.classList.remove('error');
       }, 5000);
     }
+  }
+
+  function buildApiUrl(path) {
+    if (!API_BASE_URL) {
+      return path;
+    }
+    if (!path) return API_BASE_URL;
+    if (/^https?:\/\//i.test(path)) return path;
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    return `${API_BASE_URL}${normalizedPath}`;
   }
 
   function formatTimezoneOffset(offsetMinutes) {
@@ -342,6 +357,12 @@
     };
   }
 
+  function buildClientInfoPayload() {
+    if (!latestData) return null;
+    const { collectedAt, browser, display, features, network, performance, hardware } = latestData;
+    return { collectedAt, browser, display, features, network, performance, hardware };
+  }
+
   function renderSection(title, rows) {
     const section = document.createElement('section');
     const heading = document.createElement('h2');
@@ -543,6 +564,87 @@
     }
   }
 
+  async function prepareReport() {
+    if (!reportTextEl) return;
+
+    if (!latestData) {
+      await refreshData();
+    }
+
+    const clientInfo = buildClientInfoPayload();
+    if (!clientInfo) {
+      setStatus('No client info available to send yet.', true, true);
+      return;
+    }
+
+    const payload = { clientInfo };
+    setStatus('Preparing report via backend...');
+
+    try {
+      const res = await fetch(buildApiUrl('/api/report/compile'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        let message = `Report request failed (${res.status})`;
+        try {
+          const errBody = await res.json();
+          if (errBody && errBody.message) {
+            message = errBody.message;
+          }
+        } catch (_) {
+          // ignore parse errors
+        }
+        reportTextEl.value = `Error: ${message}`;
+        setStatus(message, true, true);
+        return;
+      }
+
+      let result = null;
+      try {
+        result = await res.json();
+      } catch (_) {
+        result = null;
+      }
+
+      if (result && result.text) {
+        reportTextEl.value = result.text;
+      } else if (result) {
+        reportTextEl.value = JSON.stringify(result, null, 2);
+      } else {
+        reportTextEl.value = 'Report prepared, but no response body was returned.';
+      }
+
+      setStatus('Report prepared via backend.');
+    } catch (err) {
+      console.error('Report preparation failed', err);
+      const message = 'Backend unavailable; could not prepare report. Static copy buttons still work offline.';
+      reportTextEl.value = message;
+      setStatus(message, true, true);
+    }
+  }
+
+  async function copyReportText() {
+    if (!reportTextEl) return;
+    const text = (reportTextEl.value || '').trim();
+    if (!text) {
+      setStatus('No report text to copy yet.', true);
+      return;
+    }
+    if (!(navigator.clipboard && navigator.clipboard.writeText)) {
+      setStatus('Clipboard API is unavailable. Copy manually.', true, true);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('Copied report text to clipboard.');
+    } catch (err) {
+      setStatus(`Copy failed: ${err.message}`, true, true);
+    }
+  }
+
   async function refreshData() {
     setStatus('Collecting data...');
     try {
@@ -550,9 +652,11 @@
       latestData = data;
       renderData(data);
       setStatus(`Last updated: ${new Date().toLocaleString()}`);
+      return data;
     } catch (err) {
       console.error(err);
       setStatus('Failed to collect data.', true, true);
+      return null;
     }
   }
 
@@ -560,6 +664,8 @@
     refreshBtn?.addEventListener('click', refreshData);
     copyTextBtn?.addEventListener('click', copyTextSummary);
     copyJsonBtn?.addEventListener('click', copyJson);
+    prepareReportBtn?.addEventListener('click', prepareReport);
+    copyReportTextBtn?.addEventListener('click', copyReportText);
 
     // Collect after full load for more complete performance timings.
     if (document.readyState === 'complete') {
