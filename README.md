@@ -23,3 +23,6 @@ Static-first tool for inspecting client-side browser and device capabilities.
   - `GET /health` → basic status/uptime
   - `GET /request-info` → echo limited request details (method, path, safe headers, best-effort IP)
 - CORS is permissive for now to allow the static page to call the API; tighten for production.
+
+## Milestone 3: IP & Network Intelligence
+- Server adds `GET /api/ip-info` for GeoIP/ASN/reverse DNS/proxy hints (provider-configurable; see `server/README-server.md`).

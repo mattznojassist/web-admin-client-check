@@ -1,6 +1,6 @@
-# Client Check Server (Milestone 2)
+# Client Check Server (Milestones 2-3)
 
-Lightweight Express.js backend that complements the static client checker. Provides basic health and request introspection endpoints.
+Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, and IP/network intelligence endpoints.
 
 ## Getting Started
 
@@ -54,7 +54,54 @@ Base path: `/api`
     }
     ```
 
-Error handling: unexpected errors return HTTP 500 with `{ "error": "Internal server error" }`.
+- `GET /api/ip-info`
+  - Returns best-effort IP and network intelligence for the caller.
+  - Fields: `ip`, `ipChain` (from forwarding headers), `geo` (country, region, city, latitude, longitude, timezone), `asn` (asn, name, route), `reverseDns` (PTR results or null), `proxyHints` (if provider supplies VPN/proxy/hosting flags), `rawProviderResponse` (trimmed subset), and `note` (status/diagnostic string or null).
+  - Example response (with provider configured):
+    ```json
+    {
+      "ip": "203.0.113.10",
+      "ipChain": ["203.0.113.10"],
+      "geo": {
+        "country": "US",
+        "region": "California",
+        "city": "San Francisco",
+        "latitude": 37.777,
+        "longitude": -122.42,
+        "timezone": "America/Los_Angeles"
+      },
+      "asn": {
+        "asn": "AS1234",
+        "name": "Example ISP",
+        "route": "203.0.113.0/24"
+      },
+      "reverseDns": ["example-customer.isp.net"],
+      "proxyHints": {"vpn": false, "proxy": false, "tor": false},
+      "rawProviderResponse": {
+        "country": "US",
+        "region": "California",
+        "city": "San Francisco",
+        "loc": "37.777,-122.42",
+        "org": "AS1234 Example ISP",
+        "asn": {"asn": "AS1234", "name": "Example ISP", "route": "203.0.113.0/24"},
+        "privacy": {"vpn": false, "proxy": false}
+      },
+      "note": null
+    }
+    ```
+  - If no provider is configured, `geo`, `asn`, and `proxyHints` return `null` with `note: "ipLookupProvider: not configured"`.
+
+### IP lookup provider configuration
+
+The IP lookup service is pluggable. Configure via environment variables:
+
+- `IPLOOKUP_API_URL` (or `IPINFO_API_URL`): Base URL to query. `{ip}` placeholder will be replaced if present; otherwise `/<ip>` is appended.
+- `IPLOOKUP_API_KEY` (or `IPINFO_API_KEY`): API token/key (optional for public endpoints).
+- `IPLOOKUP_API_KEY_PARAM` (default `token`): Query param name for the key.
+- `IPLOOKUP_API_KEY_HEADER`: If set, the key is sent via this header instead of a query param.
+- `IPLOOKUP_TIMEOUT_MS`: Optional fetch timeout (default 4000ms).
+
+If no provider URL is set, the endpoint responds gracefully with null provider data and a diagnostic note instead of erroring.
 
 ## Docker
 
