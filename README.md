@@ -26,3 +26,9 @@ Static-first tool for inspecting client-side browser and device capabilities.
 
 ## Milestone 3: IP & Network Intelligence
 - Server adds `GET /api/ip-info` for GeoIP/ASN/reverse DNS/proxy hints (provider-configurable; see `server/README-server.md`).
+
+## Milestone 4: DNS & Domain Tools
+- Server adds DNS/domain diagnostics under `/api/dns`:
+  - `GET /api/dns/lookup?host=example.com` → A, AAAA, CNAME, MX, NS, TXT (partial failures noted but not fatal)
+  - `GET /api/dns/propagation?host=example.com` → best-effort A/AAAA comparison across common public resolvers
+- See `server/README-server.md` for response details.

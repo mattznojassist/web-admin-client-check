@@ -1,6 +1,6 @@
-# Client Check Server (Milestones 2-3)
+# Client Check Server (Milestones 2-4)
 
-Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, and IP/network intelligence endpoints.
+Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, IP/network intelligence, and DNS/domain diagnostics.
 
 ## Getting Started
 
@@ -90,6 +90,46 @@ Base path: `/api`
     }
     ```
   - If no provider is configured, `geo`, `asn`, and `proxyHints` return `null` with `note: "ipLookupProvider: not configured"`.
+
+- `GET /api/dns/lookup?host=example.com`
+  - Performs DNS lookups for A, AAAA, CNAME, MX, NS, and TXT records.
+  - Always attempts all record types; partial failures are reported in `meta.note` instead of throwing.
+  - Example response:
+    ```json
+    {
+      "host": "example.com",
+      "records": {
+        "A": ["93.184.216.34"],
+        "AAAA": [],
+        "CNAME": [],
+        "MX": [{"exchange": "mx1.example.com", "priority": 10}],
+        "NS": ["ns1.example.com", "ns2.example.com"],
+        "TXT": ["v=spf1 ~all"]
+      },
+      "meta": {
+        "queriedAt": "2026-02-07T19:05:00.000Z",
+        "note": "Partial results: AAAA: ENODATA"
+      }
+    }
+    ```
+
+- `GET /api/dns/propagation?host=example.com`
+  - Best-effort A/AAAA comparison across common public resolvers (Cloudflare, Google, Quad9).
+  - Useful for a quick propagation/consistency check; not a full authoritative analysis.
+  - Example response:
+    ```json
+    {
+      "host": "example.com",
+      "resolvers": [
+        {"resolver": "Cloudflare", "servers": ["1.1.1.1"], "A": ["93.184.216.34"], "AAAA": []},
+        {"resolver": "Google", "servers": ["8.8.8.8"], "A": ["93.184.216.34"], "AAAA": [], "errors": ["AAAA: ENODATA"]}
+      ],
+      "meta": {
+        "queriedAt": "2026-02-07T19:05:00.000Z",
+        "note": "Best-effort propagation check across common public resolvers (A/AAAA only)."
+      }
+    }
+    ```
 
 ### IP lookup provider configuration
 

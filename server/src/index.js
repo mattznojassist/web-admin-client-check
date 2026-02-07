@@ -6,6 +6,7 @@ const { port } = require('./config');
 const healthRouter = require('./routes/health');
 const requestInfoRouter = require('./routes/requestInfo');
 const ipInfoRouter = require('./routes/ipInfo');
+const dnsRouter = require('./routes/dns');
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use(express.json());
 app.use('/api', healthRouter);
 app.use('/api', requestInfoRouter);
 app.use('/api', ipInfoRouter);
+app.use('/api', dnsRouter);
 
 app.use((err, req, res, next) => {
   console.error('Unhandled error', err);
