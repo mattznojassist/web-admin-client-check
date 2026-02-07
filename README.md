@@ -39,3 +39,8 @@ Static-first tool for inspecting client-side browser and device capabilities.
   - `GET /api/security/port-scan?host=example.com&ports=80,443` → lightweight TCP connect scan over a small, documented port list.
   - `GET /api/security/threat-check?host=example.com` → optional provider-based blacklist/threat lookup; returns a diagnostic note when unconfigured.
 - Best-effort checks only; see `server/README-server.md` for examples and limitations.
+
+## Milestone 6: Performance & Audit Tools
+- Backend adds `/api/perf/http-check?url=...` for redirect chain tracing, per-hop timings (DNS/TCP/TLS/TTFB/total), and final-response compression/cache analysis.
+- Stub endpoint `/api/perf/lighthouse-stub?url=...` validates input and documents how Lighthouse could be wired in later.
+- Details and example responses are in `server/README-server.md`.

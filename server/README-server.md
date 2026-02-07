@@ -170,6 +170,12 @@ Base path: `/api`
   - Optional provider-based blacklist/threat lookup. Controlled by `THREATLOOKUP_*` environment variables. If no provider is configured, the endpoint responds with a `note` explaining that.
   - Fields: `host`, `listed` (boolean or null), `sources` (array of lists/engines if provided), `riskScore` (numeric if provided), `rawProviderResponse`, and `note` for diagnostics.
 
+- `GET /api/perf/http-check?url=http://example.com`
+  - Follows redirects (max 5), captures per-hop status/headers/timings, and analyzes compression/cache headers on the final response.
+
+- `GET /api/perf/lighthouse-stub?url=https://example.com`
+  - URL validation only; returns `{ notImplemented: true, ... }` plus guidance on adding Lighthouse later.
+
 ### IP lookup provider configuration
 
 The IP lookup service is pluggable. Configure via environment variables:
@@ -191,6 +197,52 @@ If no provider URL is set, the endpoint responds gracefully with null provider d
 - `THREATLOOKUP_TIMEOUT_MS`: Optional fetch timeout (default 4000ms).
 
 If not configured, `/api/security/threat-check` returns `note: "threatLookupProvider: not configured"` and leaves provider fields null.
+
+### Performance & audit endpoints (`/api/perf`)
+
+- `GET /api/perf/http-check?url=http://example.com`
+  - Validates the input URL (http/https) and follows redirects up to 5 hops.
+  - Each hop returns `statusCode`, `isRedirect`, a curated `headersSubset` (content-type, content-length, location, cache headers, content-encoding, server, date), and best-effort timings: DNS lookup, TCP connect, TLS handshake (if HTTPS), time to first byte, and total time.
+  - Response bodies are **not stored**; a 128KB read cap is in place to avoid large transfers, and `note: "body_truncated"` is set when triggered.
+  - The final response adds `compression` (from `content-encoding` or `none`) and a parsed `cache` object (cache-control, expires, etag, last-modified, max-age/s-maxage flags, and an `isCacheable` hint).
+  - Metadata includes `startedAt`, `completedAt`, `totalHops`, `maxRedirects`, and notes when the chain hit safety limits (timeouts, invalid redirect targets, max redirects).
+  - Safeguards: ~8s per-hop timeout, ~20s overall chain budget, and a 128KB body-read cap.
+  - Timing caveats: measurements come from socket events and are best-effort; some fields may be `null` (e.g., IP literals skip DNS). `totalTimeMs` stops when the response closes or is truncated, so large bodies may show totals close to TTFB.
+  - Example (truncated):
+    ```json
+    {
+      "target": {"input": "http://example.com", "normalized": "http://example.com/"},
+      "chain": [
+        {
+          "index": 1,
+          "url": "http://example.com/",
+          "statusCode": 301,
+          "isRedirect": true,
+          "headersSubset": {"location": "https://example.com/"},
+          "timings": {"dnsLookupMs": 12.5, "tcpConnectMs": 20.1, "tlsHandshakeMs": null, "timeToFirstByteMs": 36.2, "totalTimeMs": 38.0}
+        },
+        {
+          "index": 2,
+          "url": "https://example.com/",
+          "statusCode": 200,
+          "isRedirect": false,
+          "headersSubset": {"content-type": "text/html", "content-encoding": "gzip", "cache-control": "max-age=600"},
+          "timings": {"dnsLookupMs": 10.1, "tcpConnectMs": 18.9, "tlsHandshakeMs": 30.2, "timeToFirstByteMs": 55.4, "totalTimeMs": 80.7}
+        }
+      ],
+      "final": {
+        "url": "https://example.com/",
+        "statusCode": 200,
+        "compression": "gzip",
+        "cache": {"cacheControl": "max-age=600", "etag": "\"abc123\"", "isCacheable": true, "maxAgeSeconds": 600, "hasEtag": true, "hasLastModified": false},
+        "timings": {"dnsLookupMs": 10.1, "tcpConnectMs": 18.9, "tlsHandshakeMs": 30.2, "timeToFirstByteMs": 55.4, "totalTimeMs": 80.7}
+      },
+      "meta": {"startedAt": "2026-02-07T21:15:00.000Z", "completedAt": "2026-02-07T21:15:01.000Z", "totalHops": 2, "maxRedirects": 5}
+    }
+    ```
+
+- `GET /api/perf/lighthouse-stub?url=https://example.com`
+  - URL validation only. Returns `{ notImplemented: true, message: "...", target: { input, normalized } }` with guidance to integrate Lighthouse later (e.g., via Puppeteer/Chrome worker jobs).
 
 ## Docker
 
