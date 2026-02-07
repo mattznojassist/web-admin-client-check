@@ -1,6 +1,6 @@
-# Client Check Server (Milestones 2-4)
+# Client Check Server (Milestones 2-5)
 
-Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, IP/network intelligence, and DNS/domain diagnostics.
+Lightweight Express.js backend that complements the static client checker. Provides health, request introspection, IP/network intelligence, DNS/domain diagnostics, and basic security tooling (TLS, security headers, lightweight port scan, optional threat lookup).
 
 ## Getting Started
 
@@ -131,6 +131,45 @@ Base path: `/api`
     }
     ```
 
+- `GET /api/security/https-check?url=https://example.com`
+  - Analyzes TLS/certificate and common security headers for an HTTPS endpoint. Optional `port` query param overrides the port (default `443`).
+  - Output fields include: `target` (url, host, port), `tls` (protocol, cipher name, cipherSuite details, ALPN), `certificate` (CN, SANs, issuer, validity, expiry info, fingerprint), `securityHeaders` (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-XSS-Protection), and `meta` with `checkedAt` and optional `note` for partial failures.
+  - Example response (truncated):
+    ```json
+    {
+      "target": {"url": "https://example.com/", "host": "example.com", "port": 443},
+      "tls": {"protocol": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384", "cipherSuite": {"name": "TLS_AES_256_GCM_SHA384", "standardName": "TLS_AES_256_GCM_SHA384", "version": "TLSv1.3"}, "alpnProtocol": "h2"},
+      "certificate": {
+        "subjectCN": "www.example.org",
+        "subjectAltNames": ["www.example.org", "example.org"],
+        "issuer": "Example CA R3",
+        "validFrom": "Feb  1 00:00:00 2026 GMT",
+        "validTo": "May  1 23:59:59 2026 GMT",
+        "daysUntilExpiry": 83,
+        "isExpired": false,
+        "fingerprint": "AB:CD:..."
+      },
+      "securityHeaders": {
+        "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+        "content-security-policy": null,
+        "x-frame-options": "SAMEORIGIN",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer-when-downgrade",
+        "permissions-policy": null,
+        "x-xss-protection": null
+      },
+      "meta": {"checkedAt": "2026-02-07T20:00:00.000Z"}
+    }
+    ```
+
+- `GET /api/security/port-scan?host=example.com&ports=80,443,8080`
+  - Lightweight TCP connect scan for a small set of ports. If `ports` is omitted, defaults to `[21,22,25,80,443,465,587,993,995,8080,8443]`.
+  - Returns `host`, `ports` array (`port`, `status` = `open`|`closed`|`filtered`|`error`, plus `error` code when available), and `meta.note` indicating this is best-effort only.
+
+- `GET /api/security/threat-check?host=example.com`
+  - Optional provider-based blacklist/threat lookup. Controlled by `THREATLOOKUP_*` environment variables. If no provider is configured, the endpoint responds with a `note` explaining that.
+  - Fields: `host`, `listed` (boolean or null), `sources` (array of lists/engines if provided), `riskScore` (numeric if provided), `rawProviderResponse`, and `note` for diagnostics.
+
 ### IP lookup provider configuration
 
 The IP lookup service is pluggable. Configure via environment variables:
@@ -142,6 +181,16 @@ The IP lookup service is pluggable. Configure via environment variables:
 - `IPLOOKUP_TIMEOUT_MS`: Optional fetch timeout (default 4000ms).
 
 If no provider URL is set, the endpoint responds gracefully with null provider data and a diagnostic note instead of erroring.
+
+### Threat lookup provider configuration (optional)
+
+- `THREATLOOKUP_API_URL`: Base URL for the provider. `{host}` or `{target}` placeholder will be replaced if present; otherwise `?target=<host>` is appended.
+- `THREATLOOKUP_API_KEY`: Optional API token/key.
+- `THREATLOOKUP_API_KEY_PARAM` (default `apikey`): Query param name for the key if no header is provided.
+- `THREATLOOKUP_API_KEY_HEADER`: If set, the key is sent via this header instead of a query param.
+- `THREATLOOKUP_TIMEOUT_MS`: Optional fetch timeout (default 4000ms).
+
+If not configured, `/api/security/threat-check` returns `note: "threatLookupProvider: not configured"` and leaves provider fields null.
 
 ## Docker
 

@@ -32,3 +32,10 @@ Static-first tool for inspecting client-side browser and device capabilities.
   - `GET /api/dns/lookup?host=example.com` → A, AAAA, CNAME, MX, NS, TXT (partial failures noted but not fatal)
   - `GET /api/dns/propagation?host=example.com` → best-effort A/AAAA comparison across common public resolvers
 - See `server/README-server.md` for response details.
+
+## Milestone 5: SSL & Security Tools
+- Server adds security-focused diagnostics under `/api/security`:
+  - `GET /api/security/https-check?url=https://example.com` → TLS protocol/cipher, certificate details (CN, SANs, issuer, validity/expiry, fingerprint), ALPN, and common security headers.
+  - `GET /api/security/port-scan?host=example.com&ports=80,443` → lightweight TCP connect scan over a small, documented port list.
+  - `GET /api/security/threat-check?host=example.com` → optional provider-based blacklist/threat lookup; returns a diagnostic note when unconfigured.
+- Best-effort checks only; see `server/README-server.md` for examples and limitations.
